@@ -1,11 +1,9 @@
 use anyhow::Result;
-use std::io::{BufRead, stdin};
+use std::io::stdin;
 
 pub fn main() -> Result<()> {
-    let mut stdin = stdin().lock();
-    let mut barcode = String::new();
-
-    while stdin.read_line(&mut barcode)? != 0 {}
+    let stdin = stdin().lock();
+    let mut barcode = std::io::read_to_string(stdin)?;
 
     barcode = barcode.replace("\n", "");
 
@@ -20,7 +18,8 @@ pub fn shortest_match(barcode: &str) -> usize {
             return i;
         }
     }
-    return barcode.len();
+
+    barcode.len()
 }
 
 pub fn matches(pattern: &str, barcode: &str) -> bool {
