@@ -11,7 +11,7 @@ fn main() -> Result<()> {
 }
 
 struct Lights {
-    grid: Vec<Vec<Option<u32>>>,
+    grid: Vec<Vec<u32>>,
 }
 
 impl FromStr for Lights {
@@ -20,7 +20,7 @@ impl FromStr for Lights {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let mut links = build_links(s)?;
         let grid_length = links.len().isqrt();
-        let mut grid = vec![vec![None; grid_length]; grid_length];
+        let mut grid = Vec::with_capacity(grid_length);
 
         let (&corner, neighbors) = links
             .iter()
@@ -29,48 +29,51 @@ impl FromStr for Lights {
             .ok_or_else(|| anyhow::anyhow!("No corner pieces found"))?;
         let (top, left) = (neighbors[0], neighbors[1]);
 
-        grid[0][0] = Some(corner);
-        grid[0][1] = Some(top);
+        let mut top_row = Vec::with_capacity(grid_length);
+        let mut second_row = Vec::with_capacity(grid_length);
+        top_row.push(corner);
+        top_row.push(top);
         remove_link(&mut links, top, corner);
-        grid[1][0] = Some(left);
+        second_row.push(left);
         remove_link(&mut links, left, corner);
-        // Intentionally leave this link
 
-        let mut row = 0;
-        let mut col = 1;
-        loop {
-            let t = grid.clone();
-            println!("{}", Self { grid: t });
+        for col in 1..grid_length {
             // Insert center
-            let top = grid[row][col].unwrap();
-            dbg!(top);
-            dbg!(&links[&top]);
-            let left = grid[row + 1][col - 1].unwrap();
-            dbg!(left);
-            dbg!(&links[&left]);
+            let top = top_row[col];
+            let left = second_row[col - 1];
             let center = *links[&top]
                 .iter()
                 .filter(|t| links[&left].contains(t))
                 .next()
                 .unwrap();
-            grid[row + 1][col] = Some(center);
+            second_row.push(center);
             remove_link(&mut links, left, center);
             remove_link(&mut links, top, center);
 
-            // Insert next item
-            if let Some(&next) = links.get(&top).unwrap().first() {
-                grid[row][col + 1] = Some(next);
-                remove_link(&mut links, top, next);
-                col += 1;
-                // Issue: we do the first row, then we now need to switch stratergy
-            } else if let Some(&next) = links.get(&grid[row + 1][0].unwrap()).unwrap().first() {
-                grid[row + 2][0] = Some(next);
-                remove_link(&mut links, left, next);
-                row += 1;
-                col = 1;
-            } else {
-                break;
+            // There is always only one link left
+            if let Some(&value) = links[&top].first() {
+                top_row.push(value);
+                remove_link(&mut links, top, value);
             }
+        }
+
+        grid.push(top_row);
+        grid.push(second_row);
+
+        for row in 1..grid_length - 1 {
+            // println!("{}", Self { grid: grid.clone() });
+            let mut new_row = Vec::with_capacity(grid_length);
+            for col in 0..grid_length {
+                let top = grid[row][col];
+                // There is always only one link left
+                let &value = links[&top].first().unwrap();
+                new_row.push(value);
+                remove_link(&mut links, top, value);
+                if col > 0 {
+                    remove_link(&mut links, new_row[new_row.len() - 2], value);
+                }
+            }
+            grid.push(new_row);
         }
 
         Ok(Self { grid })
@@ -84,12 +87,7 @@ impl Display for Lights {
                 f,
                 "{}",
                 row.into_iter()
-                    .map(|c| {
-                        match c {
-                            Some(c) => c.to_string(),
-                            None => "-".to_string(),
-                        }
-                    })
+                    .map(|c| c.to_string() + " ")
                     .collect::<String>()
             )?;
         }
@@ -101,7 +99,7 @@ impl Display for Lights {
 impl Lights {
     fn find_center(&self) -> u32 {
         let half_grid_length = self.grid.len() / 2;
-        self.grid[half_grid_length][half_grid_length].unwrap()
+        self.grid[half_grid_length][half_grid_length]
     }
 }
 
